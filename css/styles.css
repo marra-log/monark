@@ -942,3 +942,5 @@ a.icon-btn { color: inherit; position: relative; }
   .checkout-layout { grid-template-columns: 1fr 380px; align-items: start; gap: 2.5rem; }
   .size-row { grid-template-columns: repeat(6, 56px); }
 }
+.checkout-form .radio.is-disabled { opacity: 0.5; }
+.checkout-submit:disabled { opacity: 0.6; cursor: progress; }

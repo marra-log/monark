@@ -552,7 +552,7 @@ CARRINHO = """<section class="container cart-page">
 CHECKOUT = """<section class="container checkout-page">
   <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../">Início</a><span>/</span><a href="../carrinho/">Carrinho</a><span>/</span><span>Finalizar pedido</span></nav>
   <h1>Finalizar pedido</h1>
-  <p class="checkout-intro">Preencha seus dados e o endereço de entrega. Ao concluir, o pedido é enviado para o WhatsApp da Monark, onde confirmamos tamanho, frete e pagamento.</p>
+  <p class="checkout-intro">Preencha seus dados e o endereço de entrega. Você pode pagar agora pelo PagBank, com Pix ou cartão, ou enviar o pedido pelo WhatsApp da Monark e combinar o pagamento por lá.</p>
   <div class="checkout-layout" id="checkoutRoot">
     <form id="checkoutForm" class="checkout-form" novalidate>
       <fieldset>
@@ -579,19 +579,27 @@ CHECKOUT = """<section class="container checkout-page">
       <fieldset>
         <legend>Pagamento</legend>
         <div class="pay-options">
-          <label class="radio"><input type="radio" name="pagamento" value="Pix" checked /> Pix</label>
-          <label class="radio"><input type="radio" name="pagamento" value="Cartão de crédito (link de pagamento)" /> Cartão de crédito (link de pagamento)</label>
+          <label class="radio" id="payPagbankLabel"><input type="radio" name="pagamento" value="pagbank" checked /> Pagar agora pelo PagBank (Pix ou cartão)</label>
+          <label class="radio"><input type="radio" name="pagamento" value="whatsapp" /> Combinar o pagamento pelo WhatsApp</label>
         </div>
-        <p class="field-note">O pagamento é combinado no WhatsApp depois da confirmação do pedido.</p>
+        <p class="field-note" id="payNote">Você vai para a página segura do PagBank para pagar com Pix ou cartão. O frete é combinado pelo WhatsApp depois do pagamento.</p>
       </fieldset>
       <label>Observações <span class="opt">(opcional)</span><textarea name="obs" rows="3"></textarea></label>
       <p class="form-error" id="formError" role="alert" hidden></p>
-      <button type="submit" class="btn btn-dark checkout-submit">Enviar pedido pelo WhatsApp</button>
+      <button type="submit" class="btn btn-dark checkout-submit" id="checkoutSubmit">Ir para o pagamento</button>
     </form>
     <aside class="checkout-summary" id="checkoutSummary"></aside>
   </div>
 </section>"""
 
+
+OBRIGADO = """<section class="container checkout-page">
+  <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../">Início</a><span>/</span><span>Pedido</span></nav>
+  <div class="order-done" id="orderThanks">
+    <h2>Obrigado pela compra!</h2>
+    <p>Carregando seu pedido…</p>
+  </div>
+</section>"""
 
 def main():
     files = {
@@ -601,6 +609,7 @@ def main():
         "contato/index.html": page("Contato — Monark", "Fale com a Monark.", "../", CONTATO, "contato"),
         "carrinho/index.html": page("Carrinho — Monark", "Seu carrinho na Monark.", "../", CARRINHO),
         "checkout/index.html": page("Finalizar pedido — Monark", "Finalize seu pedido na Monark.", "../", CHECKOUT),
+        "checkout/obrigado/index.html": page("Pedido recebido — Monark", "Seu pedido na Monark.", "../../", OBRIGADO),
         "trocas-e-devolucoes/index.html": page(
             "Trocas e devoluções — Monark",
             "Trocas e devoluções Monark.",

@@ -417,6 +417,40 @@
     }
     if (!renderSummary()) return;
 
+    // Pagamento: PagBank (online) ou WhatsApp
+    const submitBtn = document.getElementById("checkoutSubmit");
+    const payNote = document.getElementById("payNote");
+    const pbRadio = form.querySelector('input[name="pagamento"][value="pagbank"]');
+    const waRadio = form.querySelector('input[name="pagamento"][value="whatsapp"]');
+    const pbLabel = document.getElementById("payPagbankLabel");
+    const NOTE_PB = "Você vai para a página segura do PagBank para pagar com Pix ou cartão. O frete é combinado pelo WhatsApp depois do pagamento.";
+    const NOTE_WA = "O pedido vai para o WhatsApp da Monark, onde confirmamos tamanho, frete e a forma de pagamento.";
+    function payMode() {
+      const c = form.querySelector('input[name="pagamento"]:checked');
+      return c ? c.value : "whatsapp";
+    }
+    function syncPay() {
+      const pb = payMode() === "pagbank";
+      if (submitBtn) submitBtn.textContent = pb ? "Ir para o pagamento" : "Enviar pedido pelo WhatsApp";
+      if (payNote && !payNote.dataset.locked) payNote.textContent = pb ? NOTE_PB : NOTE_WA;
+    }
+    if (pbRadio && waRadio) {
+      const pending = totals(load()).pending;
+      if (!window.MONARK_PAGBANK) {
+        if (pbLabel) pbLabel.style.display = "none";
+        pbRadio.disabled = true;
+        waRadio.checked = true;
+      } else if (pending) {
+        pbRadio.disabled = true;
+        waRadio.checked = true;
+        if (pbLabel) pbLabel.classList.add("is-disabled");
+        payNote.textContent = "Seu carrinho tem itens com valor a consultar. Esses pedidos são fechados pelo WhatsApp.";
+        payNote.dataset.locked = "1";
+      }
+      form.addEventListener("change", (e) => { if (e.target.name === "pagamento") syncPay(); });
+      syncPay();
+    }
+
     // Máscaras
     f("cep").addEventListener("input", (e) => {
       let d = e.target.value.replace(/\D/g, "").slice(0, 8);
@@ -458,6 +492,45 @@
       }
     }
 
+    let sending = false;
+    async function pagarPagBank(items, v) {
+      if (sending) return;
+      sending = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Abrindo o pagamento…";
+      const fail = (msg) => {
+        errEl.textContent = msg;
+        errEl.hidden = false;
+        sending = false;
+        submitBtn.disabled = false;
+        syncPay();
+      };
+      const GENERIC = "Não conseguimos abrir o pagamento agora. Tente de novo ou escolha combinar pelo WhatsApp.";
+      let data = null;
+      try {
+        const r = await fetch("/api/pagbank-checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ itens: items.map((it) => ({ slug: it.slug, color: it.color, size: String(it.size), qty: it.qty })) }),
+        });
+        data = await r.json().catch(() => null);
+        if (!r.ok || !data || !data.url) return fail((data && data.erro) || GENERIC);
+      } catch (err) {
+        return fail(GENERIC);
+      }
+      const order = {
+        pedido: data.pedido,
+        criadoEm: Date.now(),
+        total: data.total,
+        itens: items.map((it) => ({ name: it.name, colorName: it.colorName, size: it.size, qty: it.qty, price: it.price })),
+        cliente: { nome: v("nome"), telefone: v("telefone"), email: v("email") },
+        entrega: { rua: v("rua"), numero: v("numero"), complemento: v("complemento"), bairro: v("bairro"), cidade: v("cidade"), uf: v("uf"), cep: v("cep") },
+        obs: v("obs"),
+      };
+      try { localStorage.setItem("monark_pedido_pagbank", JSON.stringify(order)); } catch (err) {}
+      window.location.href = data.url;
+    }
+
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       errEl.hidden = true;
@@ -476,7 +549,10 @@
       const items = load();
       const t = totals(items);
       const v = (n) => f(n).value.trim();
-      const pay = form.querySelector('input[name="pagamento"]:checked');
+      if (payMode() === "pagbank") {
+        pagarPagBank(items, v);
+        return;
+      }
       const lines = ["*Novo pedido — Monark*", ""];
       items.forEach((it, i) => {
         lines.push((i + 1) + ") " + it.name + " — " + it.colorName + " — Tam. " + it.size + " — Qtd " + it.qty + " — " + (it.price ? brl(it.price * it.qty) : "valor a consultar"));
@@ -487,7 +563,7 @@
       if (v("email")) lines.push("*E-mail:* " + v("email"));
       lines.push("", "*Entrega:* " + v("rua") + ", " + v("numero") + (v("complemento") ? " — " + v("complemento") : ""));
       lines.push(v("bairro") + " — " + v("cidade") + "/" + v("uf") + " — CEP " + v("cep"));
-      lines.push("", "*Pagamento:* " + (pay ? pay.value : "Pix"));
+      lines.push("", "*Pagamento:* a combinar pelo WhatsApp");
       if (v("obs")) lines.push("*Observações:* " + v("obs"));
       const text = lines.join("\n");
       const num = String(window.MONARK_WHATSAPP || "").replace(/\D/g, "");
@@ -499,5 +575,46 @@
         '<a class="cart-continue" href="' + prefix + 'tenis/">Voltar ao catálogo</a></div>';
       window.location.href = url;
     });
+  }
+
+  // Página de retorno do PagBank (checkout/obrigado)
+  const thanks = document.getElementById("orderThanks");
+  if (thanks) {
+    const params = new URLSearchParams(window.location.search);
+    const ref = (params.get("pedido") || "").toUpperCase();
+    const validRef = /^MNK-[A-Z0-9-]{4,40}$/.test(ref) ? ref : "";
+    let order = null;
+    try { order = JSON.parse(localStorage.getItem("monark_pedido_pagbank") || "null"); } catch (e) {}
+    if (order && validRef && order.pedido !== validRef) order = null;
+    const shown = validRef || (order && order.pedido) || "";
+    if (order) save([]);
+
+    const lines = ["*Pedido pago pelo PagBank — Monark*"];
+    if (shown) lines.push("*Pedido:* " + shown);
+    if (order) {
+      lines.push("");
+      (order.itens || []).forEach((it, i) => {
+        lines.push((i + 1) + ") " + it.name + " — " + it.colorName + " — Tam. " + it.size + " — Qtd " + it.qty + (it.price ? " — " + brl(it.price * it.qty) : ""));
+      });
+      if (order.total) lines.push("", "*Total pago:* " + brl(Number(order.total)));
+      lines.push("*Frete:* a combinar", "");
+      const c = order.cliente || {}, d = order.entrega || {};
+      lines.push("*Cliente:* " + (c.nome || ""), "*WhatsApp:* " + (c.telefone || ""));
+      if (c.email) lines.push("*E-mail:* " + c.email);
+      lines.push("", "*Entrega:* " + (d.rua || "") + ", " + (d.numero || "") + (d.complemento ? " — " + d.complemento : ""));
+      lines.push((d.bairro || "") + " — " + (d.cidade || "") + "/" + (d.uf || "") + " — CEP " + (d.cep || ""));
+      if (order.obs) lines.push("*Observações:* " + order.obs);
+    } else {
+      lines.push("", "Olá! Acabei de fazer um pagamento pelo PagBank e quero combinar a entrega.");
+    }
+    const num = String(window.MONARK_WHATSAPP || "").replace(/\D/g, "");
+    const url = "https://wa.me/" + num + "?text=" + encodeURIComponent(lines.join("\n"));
+    thanks.innerHTML =
+      "<h2>Obrigado pela compra!</h2>" +
+      (shown ? "<p>Pedido <strong>" + esc(shown) + "</strong></p>" : "") +
+      "<p>Se você pagou com Pix, a confirmação pode levar alguns instantes. O PagBank envia o comprovante para o seu e-mail.</p>" +
+      "<p>Para combinarmos o frete e a entrega, envie o pedido para a Monark pelo WhatsApp.</p>" +
+      '<a class="btn btn-dark" href="' + esc(url) + '" target="_blank" rel="noopener">Enviar pedido pelo WhatsApp</a>' +
+      '<a class="cart-continue" href="' + prefix + 'tenis/">Voltar ao catálogo</a>';
   }
 })();
