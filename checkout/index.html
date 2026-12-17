@@ -70,7 +70,7 @@
 <section class="container checkout-page">
   <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../">Início</a><span>/</span><a href="../carrinho/">Carrinho</a><span>/</span><span>Finalizar pedido</span></nav>
   <h1>Finalizar pedido</h1>
-  <p class="checkout-intro">Preencha seus dados e o endereço de entrega. Você pode pagar agora pelo PagBank, com Pix ou cartão, ou enviar o pedido pelo WhatsApp da Monark e combinar o pagamento por lá.</p>
+  <p class="checkout-intro">Preencha seus dados e o endereço de entrega. Ao concluir, você paga pelo PagBank, quando disponível, ou envia o pedido pelo WhatsApp da Monark e combinamos tamanho, frete e pagamento por lá.</p>
   <div class="checkout-layout" id="checkoutRoot">
     <form id="checkoutForm" class="checkout-form" novalidate>
       <fieldset>
@@ -97,14 +97,14 @@
       <fieldset>
         <legend>Pagamento</legend>
         <div class="pay-options">
-          <label class="radio" id="payPagbankLabel"><input type="radio" name="pagamento" value="pagbank" checked /> Pagar agora pelo PagBank (Pix ou cartão)</label>
-          <label class="radio"><input type="radio" name="pagamento" value="whatsapp" /> Combinar o pagamento pelo WhatsApp</label>
+          <label class="radio" id="payPagbankLabel" style="display:none"><input type="radio" name="pagamento" value="pagbank" disabled /> Pagar agora pelo PagBank (Pix ou cartão)</label>
+          <label class="radio"><input type="radio" name="pagamento" value="whatsapp" checked /> Combinar o pagamento pelo WhatsApp</label>
         </div>
-        <p class="field-note" id="payNote">Você vai para a página segura do PagBank para pagar com Pix ou cartão. O frete é combinado pelo WhatsApp depois do pagamento.</p>
+        <p class="field-note" id="payNote">O pedido vai para o WhatsApp da Monark, onde confirmamos tamanho, frete e a forma de pagamento.</p>
       </fieldset>
       <label>Observações <span class="opt">(opcional)</span><textarea name="obs" rows="3"></textarea></label>
       <p class="form-error" id="formError" role="alert" hidden></p>
-      <button type="submit" class="btn btn-dark checkout-submit" id="checkoutSubmit">Ir para o pagamento</button>
+      <button type="submit" class="btn btn-dark checkout-submit" id="checkoutSubmit">Enviar pedido pelo WhatsApp</button>
     </form>
     <aside class="checkout-summary" id="checkoutSummary"></aside>
   </div>

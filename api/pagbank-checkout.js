@@ -37,20 +37,32 @@ function cut(s, n) {
   return String(s).replace(/[\u0000-\u001f]/g, " ").slice(0, n);
 }
 
+// Na produção da Vercel o PagBank só fica ativo com PAGBANK_AMBIENTE=producao,
+// para nunca cobrar de cliente real usando o ambiente de testes.
+function config() {
+  const token = process.env.PAGBANK_TOKEN || "";
+  const ambiente = String(process.env.PAGBANK_AMBIENTE || "sandbox").toLowerCase() === "producao" ? "producao" : "sandbox";
+  const ativo = Boolean(token) && !(process.env.VERCEL_ENV === "production" && ambiente !== "producao");
+  return { token, ambiente, ativo };
+}
+
 module.exports = async function handler(req, res) {
+  const { token, ambiente, ativo } = config();
+  if (req.method === "GET") {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).json({ ativo });
+  }
   if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
+    res.setHeader("Allow", "GET, POST");
     return res.status(405).json({ erro: "Método não permitido." });
   }
 
-  const token = process.env.PAGBANK_TOKEN;
-  if (!token) {
+  if (!ativo) {
     return res.status(503).json({
       codigo: "sem_token",
       erro: "O pagamento online ainda não está ativo. Escolha combinar o pagamento pelo WhatsApp.",
     });
   }
-  const ambiente = String(process.env.PAGBANK_AMBIENTE || "sandbox").toLowerCase() === "producao" ? "producao" : "sandbox";
 
   let body = req.body;
   if (typeof body === "string") {

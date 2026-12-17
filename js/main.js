@@ -418,6 +418,7 @@
     if (!renderSummary()) return;
 
     // Pagamento: PagBank (online) ou WhatsApp
+    let sending = false;
     const submitBtn = document.getElementById("checkoutSubmit");
     const payNote = document.getElementById("payNote");
     const pbRadio = form.querySelector('input[name="pagamento"][value="pagbank"]');
@@ -435,20 +436,29 @@
       if (payNote && !payNote.dataset.locked) payNote.textContent = pb ? NOTE_PB : NOTE_WA;
     }
     if (pbRadio && waRadio) {
-      const pending = totals(load()).pending;
-      if (!window.MONARK_PAGBANK) {
-        if (pbLabel) pbLabel.style.display = "none";
-        pbRadio.disabled = true;
-        waRadio.checked = true;
-      } else if (pending) {
-        pbRadio.disabled = true;
-        waRadio.checked = true;
-        if (pbLabel) pbLabel.classList.add("is-disabled");
-        payNote.textContent = "Seu carrinho tem itens com valor a consultar. Esses pedidos são fechados pelo WhatsApp.";
-        payNote.dataset.locked = "1";
-      }
+      // O PagBank começa escondido e só aparece quando o servidor confirma que está configurado.
+      pbRadio.disabled = true;
+      waRadio.checked = true;
       form.addEventListener("change", (e) => { if (e.target.name === "pagamento") syncPay(); });
       syncPay();
+      if (window.MONARK_PAGBANK) {
+        fetch("/api/pagbank-checkout", { headers: { Accept: "application/json" } })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((st) => {
+            if (!st || st.ativo !== true || sending) return;
+            if (pbLabel) pbLabel.style.display = "";
+            if (totals(load()).pending) {
+              if (pbLabel) pbLabel.classList.add("is-disabled");
+              payNote.textContent = "Seu carrinho tem itens com valor a consultar. Esses pedidos são fechados pelo WhatsApp.";
+              payNote.dataset.locked = "1";
+              return;
+            }
+            pbRadio.disabled = false;
+            pbRadio.checked = true;
+            syncPay();
+          })
+          .catch(() => {});
+      }
     }
 
     // Máscaras
@@ -492,7 +502,6 @@
       }
     }
 
-    let sending = false;
     async function pagarPagBank(items, v) {
       if (sending) return;
       sending = true;
